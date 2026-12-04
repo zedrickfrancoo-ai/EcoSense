@@ -2,7 +2,7 @@
 // Caches only the app files so the dashboard opens fast and even offline.
 // Live Blynk readings (other origin) are never cached.
 // When you change index.html, bump CACHE (v1 -> v2) so phones get the update.
-const CACHE = 'ecosense-v6';
+const CACHE = 'ecosense-v7';
 const FILES = [
   './',
   './index.html',
