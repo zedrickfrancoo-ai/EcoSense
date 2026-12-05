@@ -236,7 +236,7 @@ function assess(t,m,p){
 }
 function render(d){
   const a=assess(d.t,d.m,d.p);
-  const score=d.score!=null?d.score:a.score,tip=a.tip;
+  const score=d.score!=null?d.score:a.score,tip=(d.tip&&/^(Check|pH is settling)/i.test(d.tip))?d.tip:a.tip;
   let status=d.status||a.status;
   if([d.t,d.m,d.p].some(v=>v==null)&&/^good$/i.test(status))status='Needs attention';
   const vals={t:d.t,m:d.m,p:d.p};
@@ -282,7 +282,7 @@ function bootEnd(){
   $('bbar').style.width='100%';$('bstep').textContent='System ready';
   setTimeout(()=>{$('boot').classList.add('out');setTimeout(()=>$('boot').remove(),800);},350);
 }
-function bootReady(){setTimeout(bootEnd,Math.max(0,2800-(Date.now()-bootT0)));}
+function bootReady(){setTimeout(bootEnd,Math.max(0,1200-(Date.now()-bootT0)));}
 setTimeout(bootEnd,9000);
 const badge=(txt,live)=>{$('conn').textContent=txt;$('conn').className='badge'+(live?' live':'');};
 async function api(path){
@@ -298,7 +298,10 @@ async function api(path){
   }
   throw lastErr;
 }
+let busy=false,online=true,pollN=0;
 async function pull(){
+  if(busy)return;
+  busy=true;
   try{
     const r=await api('getAll?');
     const j=await r.json(),n=x=>(x==null||x===''||isNaN(Number(x)))?null:Number(x);
@@ -309,19 +312,22 @@ async function pull(){
     if(raw!==lastRaw){lastRaw=raw;lastChange=Date.now();}
     const sec=Math.round((Date.now()-lastChange)/1000);
     const ago=sec<10?'just now':sec<120?sec+' s ago':Math.round(sec/60)+' min ago';
-    $('dbg').textContent='Source: '+SERVERS[srvIdx]+' | raw v0='+j.v0+', v1='+j.v1+', v2='+j.v2+' | values last changed '+ago+' | checked '+new Date().toTimeString().slice(0,8);
+    $('dbg').textContent='Source: '+SERVERS[srvIdx]+' | raw v0='+j.v0+', v1='+j.v1+', v2='+j.v2+' | values last changed '+ago+' | device says: '+(j.v4||'-')+' | checked '+new Date().toTimeString().slice(0,8);
     bootReady();
-    let online=true;
-    try{online=(await (await api('isHardwareConnected?')).text()).trim()!=='false';}catch(e){}
+    if(pollN++%3===0){try{online=(await (await api('isHardwareConnected?')).text()).trim()!=='false';}catch(e){}}
     online?badge('Live from Blynk',true):badge('Device offline, last values',false);
   }catch(e){
     const m=String(e&&e.message||e);
     badge(/^40\d$/.test(m)?'Blynk rejected the token (error '+m+')':'Cannot reach Blynk. Check internet or token',false);
     bootReady();
-  }
+  }finally{busy=false;}
 }
 pull();
-setInterval(pull,5000);
+let pollTimer=setInterval(pull,2000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){clearInterval(pollTimer);}
+  else{pull();pollTimer=setInterval(pull,2000);}
+});
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 </script>
 </body>
