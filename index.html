@@ -183,6 +183,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 </div>
 
 
+<p class="fine" id="dbg">Waiting for first check...</p>
 </div>
 
 <script>
@@ -289,7 +290,7 @@ async function api(path){
   for(let i=0;i<SERVERS.length;i++){
     const srv=SERVERS[(srvIdx+i)%SERVERS.length];
     try{
-      const r=await fetch('https://'+srv+'/external/api/'+path+'token='+encodeURIComponent(TOKEN));
+      const r=await fetch('https://'+srv+'/external/api/'+path+'token='+encodeURIComponent(TOKEN),{cache:'no-store'});
       if(!r.ok)throw new Error(r.status);
       srvIdx=(srvIdx+i)%SERVERS.length;
       return r;
@@ -304,6 +305,7 @@ async function pull(){
     const d={t:n(j.v0),m:n(j.v1),p:n(j.v2),status:j.v3||null,tip:j.v4||null,score:n(j.v5)};
     if(d.t==null&&d.m==null&&d.p==null){badge('Connected, but no sensor values yet',false);bootReady();return;}
     render(d);
+    $('dbg').textContent='Source: '+SERVERS[srvIdx]+' | raw v0='+j.v0+', v1='+j.v1+', v2='+j.v2+' | checked '+new Date().toTimeString().slice(0,8);
     bootReady();
     let online=true;
     try{online=(await (await api('isHardwareConnected?')).text()).trim()!=='false';}catch(e){}
