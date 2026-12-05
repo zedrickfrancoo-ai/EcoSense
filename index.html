@@ -203,8 +203,8 @@ const TIP={
 };
 const WORD={low:'Too low',ok:'In range',high:'Too high'};
 const TOKEN='Q8-QVkC08bw0_VHmRDA1DpkSkZgZaYtR';
-const SERVERS=['sgp1.blynk.cloud','blynk.cloud'];
-let srvIdx=0;
+const SERVERS=['sgp1.blynk.cloud','blynk.cloud','blr1.blynk.cloud','fra1.blynk.cloud','lon1.blynk.cloud','ny3.blynk.cloud','tor1.blynk.cloud'];
+let srvIdx=0,lastRaw='',lastChange=Date.now();
 const fr=(v,rg)=>Math.max(0,Math.min(1,(v-rg[0])/(rg[1]-rg[0])));
 const judge=(v,z)=>v<z[0]?'low':v>z[1]?'high':'ok';
 
@@ -240,7 +240,7 @@ function render(d){
   let status=d.status||a.status;
   if([d.t,d.m,d.p].some(v=>v==null)&&/^good$/i.test(status))status='Needs attention';
   const vals={t:d.t,m:d.m,p:d.p};
-  $('vt').textContent=d.t==null?'--':d.t.toFixed(1);
+  $('vt').textContent=d.t==null?'--':d.t.toFixed(2);
   $('vm').textContent=d.m==null?'--':Math.round(d.m);
   $('vp').textContent=d.p==null?'--':d.p.toFixed(1);
   ['t','m','p'].forEach(k=>{
@@ -305,7 +305,11 @@ async function pull(){
     const d={t:n(j.v0),m:n(j.v1),p:n(j.v2),status:j.v3||null,tip:j.v4||null,score:n(j.v5)};
     if(d.t==null&&d.m==null&&d.p==null){badge('Connected, but no sensor values yet',false);bootReady();return;}
     render(d);
-    $('dbg').textContent='Source: '+SERVERS[srvIdx]+' | raw v0='+j.v0+', v1='+j.v1+', v2='+j.v2+' | checked '+new Date().toTimeString().slice(0,8);
+    const raw=j.v0+'|'+j.v1+'|'+j.v2;
+    if(raw!==lastRaw){lastRaw=raw;lastChange=Date.now();}
+    const sec=Math.round((Date.now()-lastChange)/1000);
+    const ago=sec<10?'just now':sec<120?sec+' s ago':Math.round(sec/60)+' min ago';
+    $('dbg').textContent='Source: '+SERVERS[srvIdx]+' | raw v0='+j.v0+', v1='+j.v1+', v2='+j.v2+' | values last changed '+ago+' | checked '+new Date().toTimeString().slice(0,8);
     bootReady();
     let online=true;
     try{online=(await (await api('isHardwareConnected?')).text()).trim()!=='false';}catch(e){}
